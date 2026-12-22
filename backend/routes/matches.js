@@ -1,6 +1,8 @@
 const express = require('express');
 const Ball = require('../models/Ball');
 
+const { getScoreboard } = require('../services/scoreboard');
+
 const router = express.Router();
 
 const MATCHES = [
@@ -30,6 +32,13 @@ router.get('/:id/balls', async (req, res) => {
     .lean();
 
   res.json({ balls });
+});
+
+router.get('/:id/scoreboard', async (req, res) => {
+  if (!findMatch(req.params.id)) {
+    return res.status(404).json({ error: 'Match not found' });
+  }
+  res.json(await getScoreboard(req.params.id));
 });
 
 module.exports = { router, findMatch };
