@@ -46,9 +46,29 @@ router.post('/signup', async (req, res) => {
   res.status(201).json({ token: makeToken(user), user: publicUser(user) });
 });
 
-module.exports = router;
-
 //It checks that email, password and name were sent.
 //It refuses an email that's already registered.
 //It scrambles the password and saves the user.
 //It gives back a token, the user's login pass.
+
+router.post('/login', async (req, res) => {
+  const { email, password } = req.body;
+  if (!email || !password) {
+    return res.status(400).json({ error: 'email and password are required' });
+  }
+
+  const user = await User.findOne({ email: email.toLowerCase() });
+  const ok = user && (await bcrypt.compare(password, user.passwordHash));
+  if (!ok) {
+    return res.status(401).json({ error: 'Invalid email or password' });
+  }
+
+  res.json({ token: makeToken(user), user: publicUser(user) });
+});
+
+//It finds the user by email.
+//bcrypt.compare scrambles the typed password and checks it against the saved scrambled one.
+//A wrong email and a wrong password give the same error, so nobody can guess which emails exist.
+
+module.exports = router;
+
