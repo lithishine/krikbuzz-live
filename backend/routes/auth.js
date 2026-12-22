@@ -2,6 +2,7 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const { requireAuth } = require('../middleware/auth');
 
 const router = express.Router();
 
@@ -69,6 +70,14 @@ router.post('/login', async (req, res) => {
 //It finds the user by email.
 //bcrypt.compare scrambles the typed password and checks it against the saved scrambled one.
 //A wrong email and a wrong password give the same error, so nobody can guess which emails exist.
+
+router.get('/me', requireAuth, async (req, res) => {
+  const user = await User.findById(req.user.id);
+  if (!user) {
+    return res.status(401).json({ error: 'User not found' });
+  }
+  res.json({ user: publicUser(user) });
+});
 
 module.exports = router;
 
