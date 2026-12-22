@@ -11,6 +11,9 @@ const { startSimulator } = require('./services/simulator');
 
 app.use('/api/auth', authRoutes);
 
+const { router: matchRoutes } = require('./routes/matches');
+app.use('/api/matches', matchRoutes);
+
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok' });
 });
