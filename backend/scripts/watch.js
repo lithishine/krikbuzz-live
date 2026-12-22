@@ -1,7 +1,8 @@
 const WebSocket = require('ws');
 
 const since = process.argv[2] || 0;
-const ws = new WebSocket('ws://localhost:3000/ws?matchId=demo&since=' + since);
+const base = process.argv[3] || 'ws://localhost:3000';
+const ws = new WebSocket(base + '/ws?matchId=demo&since=' + since);
 
 ws.on('open', () => console.log('connected, since =', since));
 ws.on('message', (data) => {
