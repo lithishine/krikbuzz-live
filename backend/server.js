@@ -1,22 +1,25 @@
 require('dotenv').config();
+const http = require('http');
 const express = require('express');
 const mongoose = require('mongoose');
+
+const authRoutes = require('./routes/auth');
+const { router: matchRoutes } = require('./routes/matches');
+const { startSimulator } = require('./services/simulator');
+const { attachHub } = require('./services/hub');
 
 const app = express();
 app.use(express.json());
 
-const authRoutes = require('./routes/auth');
-
-const { startSimulator } = require('./services/simulator');
-
-app.use('/api/auth', authRoutes);
-
-const { router: matchRoutes } = require('./routes/matches');
-app.use('/api/matches', matchRoutes);
-
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok' });
 });
+
+app.use('/api/auth', authRoutes);
+app.use('/api/matches', matchRoutes);
+
+const server = http.createServer(app);
+const hub = attachHub(server);
 
 const PORT = process.env.PORT || 3000;
 
@@ -24,14 +27,15 @@ async function start() {
   await mongoose.connect(process.env.MONGODB_URI);
   console.log('MongoDB connected');
 
-    startSimulator({
+  startSimulator({
     matchId: 'demo',
     onBall: (ball) => {
+      hub.broadcastBall(ball);
       console.log('Ball #' + ball.seq + ': over ' + ball.over + ', runs ' + ball.runs + (ball.wicket ? ', WICKET' : ''));
     },
   });
 
-  app.listen(PORT, () => {
+  server.listen(PORT, () => {
     console.log('Server running on port ' + PORT);
   });
 }
