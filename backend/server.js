@@ -8,6 +8,8 @@ const { router: matchRoutes } = require('./routes/matches');
 const { startSimulator } = require('./services/simulator');
 const { attachHub } = require('./services/hub');
 
+const { settlePredictions } = require('./services/predictionService');
+
 const app = express();
 app.use(express.json());
 
@@ -31,6 +33,7 @@ async function start() {
     matchId: 'demo',
     onBall: (ball) => {
       hub.broadcastBall(ball);
+      settlePredictions(ball.matchId).catch((err) => console.error('Settle failed:', err.message));
       console.log('Ball #' + ball.seq + ': over ' + ball.over + ', runs ' + ball.runs + (ball.wicket ? ', WICKET' : ''));
     },
   });

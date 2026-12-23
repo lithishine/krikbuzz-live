@@ -1,5 +1,7 @@
+const { getLeaderboard } = require('../services/predictionService');
 const express = require('express');
 const Ball = require('../models/Ball');
+
 
 const { getScoreboard } = require('../services/scoreboard');
 
@@ -107,6 +109,13 @@ router.post('/:id/predictions', requireAuth, async (req, res) => {
 //It finds the latest ball. If that over has already started, it refuses with 403 (locked).
 //A second prediction for the same over is refused with 409, thanks to the unique index.
 //After saving, it checks once more that the over didn't start in the meantime, which closes a rare timing gap.
+
+router.get('/:id/leaderboard', async (req, res) => {
+  if (!findMatch(req.params.id)) {
+    return res.status(404).json({ error: 'Match not found' });
+  }
+  res.json({ leaderboard: await getLeaderboard(req.params.id) });
+});
 
 module.exports = { router, findMatch };
 
