@@ -16,6 +16,7 @@ const ballSchema = new mongoose.Schema(
     batter: { type: String, required: true },
     bowler: { type: String, required: true },
     commentary: { type: String, default: null },
+    commentarySource: { type: String, default: null },
   },
   { timestamps: true }
 );

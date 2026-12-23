@@ -6,7 +6,8 @@ const mongoose = require('mongoose');
 const authRoutes = require('./routes/auth');
 const { router: matchRoutes } = require('./routes/matches');
 const { startSimulator } = require('./services/simulator');
-const { attachHub } = require('./services/hub');
+const { attachHub, broadcastEvent } = require('./services/hub');
+const { generateCommentary } = require('./services/commentary');
 
 const { settlePredictions } = require('./services/predictionService');
 
@@ -34,6 +35,9 @@ async function start() {
     onBall: (ball) => {
       hub.broadcastBall(ball);
       settlePredictions(ball.matchId).catch((err) => console.error('Settle failed:', err.message));
+      generateCommentary(ball)
+        .then((c) => broadcastEvent(c.matchId, { type: 'commentary', seq: c.seq, text: c.text }))
+        .catch((err) => console.error('Commentary failed:', err.message));
       console.log('Ball #' + ball.seq + ': over ' + ball.over + ', runs ' + ball.runs + (ball.wicket ? ', WICKET' : ''));
     },
   });
