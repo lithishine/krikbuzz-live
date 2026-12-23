@@ -85,7 +85,18 @@ function attachHub(server) {
   return { broadcastBall };
 }
 
-module.exports = { attachHub };
+function broadcastEvent(matchId, payload) {
+  const room = rooms.get(matchId);
+  if (!room) return;
+  const text = JSON.stringify(payload);
+  for (const client of room) {
+    if (client.live && client.socket.readyState === WebSocket.OPEN) {
+      client.socket.send(text);
+    }
+  }
+}
+
+module.exports = { attachHub, broadcastEvent };
 
 //rooms holds the fans of each match, so a ball for one match only goes to that match.
 //lastSeq stops any ball being sent twice or out of order.

@@ -1,3 +1,8 @@
+const ChatMessage = require('../models/ChatMessage');
+const User = require('../models/User');
+const { allow } = require('../services/rateLimit');
+const { moderate } = require('../services/moderation');
+
 const { getLeaderboard } = require('../services/predictionService');
 const express = require('express');
 const Ball = require('../models/Ball');
@@ -115,6 +120,74 @@ router.get('/:id/leaderboard', async (req, res) => {
     return res.status(404).json({ error: 'Match not found' });
   }
   res.json({ leaderboard: await getLeaderboard(req.params.id) });
+});
+
+router.post('/:id/chat', requireAuth, async (req, res) => {
+  const matchId = req.params.id;
+  if (!findMatch(matchId)) {
+    return res.status(404).json({ error: 'Match not found' });
+  }
+
+  const text = typeof req.body.text === 'string' ? req.body.text.trim() : '';
+  if (!text || text.length > 300) {
+    return res.status(400).json({ error: 'text must be 1 to 300 characters' });
+  }
+
+  if (!allow(String(req.user.id))) {
+    res.set('Retry-After', '10');
+    return res
+      .status(429)
+      .json({ error: 'Too many messages. Limit is 5 per 10 seconds.' });
+  }
+
+  const verdict = await moderate(text);
+  if (!verdict.allowed) {
+    return res.status(422).json({ error: 'Message blocked by moderation' });
+  }
+
+  const user = await User.findById(req.user.id).select('name').lean();
+  if (!user) {
+    return res.status(401).json({ error: 'User not found' });
+  }
+
+  const message = await ChatMessage.create({
+    matchId,
+    userId: req.user.id,
+    name: user.name,
+    text,
+  });
+
+  const payload = {
+    type: 'chat',
+    id: message._id,
+    matchId,
+    name: user.name,
+    text,
+    at: message.createdAt,
+  };
+  // Loaded here (not at the top) to avoid a circular import with hub.js.
+  require('../services/hub').broadcastEvent(matchId, payload);
+
+  res.status(201).json({ message: payload });
+});
+
+router.get('/:id/chat', async (req, res) => {
+  if (!findMatch(req.params.id)) {
+    return res.status(404).json({ error: 'Match not found' });
+  }
+  const rows = await ChatMessage.find({ matchId: req.params.id })
+    .sort({ createdAt: -1 })
+    .limit(50)
+    .select('name text createdAt')
+    .lean();
+  res.json({
+    messages: rows.reverse().map((m) => ({
+      id: m._id,
+      name: m.name,
+      text: m.text,
+      at: m.createdAt,
+    })),
+  });
 });
 
 module.exports = { router, findMatch };
