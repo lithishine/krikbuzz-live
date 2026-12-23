@@ -1,7 +1,7 @@
 const Ball = require('../models/Ball');
 const { recordBall } = require('./ballService');
 
-const OVERS = Number(process.env.SIM_OVERS) || 10;
+const { OVERS } = require('../config');
 const INTERVAL_MS = Number(process.env.SIM_INTERVAL_MS) || 2500;
 
 const TEAM_A = {

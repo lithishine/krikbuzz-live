@@ -1,4 +1,5 @@
 const Ball = require('../models/Ball');
+const { OVERS } = require('../config');
 
 function formatOvers(legalBalls) {
   return Math.floor(legalBalls / 6) + '.' + (legalBalls % 6);
@@ -17,6 +18,7 @@ async function getScoreboard(matchId) {
       runRate: 0,
       extras: 0,
       lastSeq: 0,
+      nextOver: { innings: 1, over: 0 },
     };
   }
 
@@ -37,6 +39,11 @@ async function getScoreboard(matchId) {
     ? Math.round((agg.runs / agg.legalBalls) * 6 * 100) / 100
     : 0;
 
+  const innsEnded = agg.wickets >= 10 || last.over + 1 >= OVERS;
+  const nextOver = innsEnded
+    ? { innings: last.innings + 1, over: 0 }
+    : { innings: last.innings, over: last.over + 1 };
+
   return {
     matchId,
     innings: last.innings,
@@ -47,6 +54,7 @@ async function getScoreboard(matchId) {
     runRate,
     extras: agg.extras,
     lastSeq: last.seq,
+    nextOver,
   };
 }
 

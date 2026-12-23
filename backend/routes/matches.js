@@ -3,6 +3,11 @@ const Ball = require('../models/Ball');
 
 const { getScoreboard } = require('../services/scoreboard');
 
+const Prediction = require('../models/Prediction');
+const { requireAuth } = require('../middleware/auth');
+const { BUCKETS } = require('../services/buckets');
+const { OVERS } = require('../config');
+
 const router = express.Router();
 
 const MATCHES = [
@@ -40,6 +45,68 @@ router.get('/:id/scoreboard', async (req, res) => {
   }
   res.json(await getScoreboard(req.params.id));
 });
+
+router.post('/:id/predictions', requireAuth, async (req, res) => {
+  const matchId = req.params.id;
+  if (!findMatch(matchId)) {
+    return res.status(404).json({ error: 'Match not found' });
+  }
+
+  const { innings, over, bucket } = req.body;
+  if (!Number.isInteger(innings) || !Number.isInteger(over) || innings < 1 || over < 0) {
+    return res.status(400).json({ error: 'innings and over must be whole numbers' });
+  }
+  if (!BUCKETS.includes(bucket)) {
+    return res.status(400).json({ error: 'bucket must be one of 0-5, 6-10, 11+' });
+  }
+  if (over >= OVERS) {
+    return res.status(400).json({ error: 'over is out of range' });
+  }
+
+  const last = await Ball.findOne({ matchId }).sort({ seq: -1 }).lean();
+  const lastInnings = last ? last.innings : 1;
+  const lastOver = last ? last.over : -1;
+
+  if (innings > lastInnings + 1) {
+    return res.status(400).json({ error: 'That innings is too far ahead' });
+  }
+  const started =
+    innings < lastInnings || (innings === lastInnings && over <= lastOver);
+  if (started) {
+    return res.status(403).json({ error: 'Predictions for this over are locked' });
+  }
+
+  let prediction;
+  try {
+    prediction = await Prediction.create({
+      matchId,
+      userId: req.user.id,
+      innings,
+      over,
+      bucket,
+    });
+  } catch (err) {
+    if (err.code === 11000) {
+      return res.status(409).json({ error: 'You already predicted this over' });
+    }
+    throw err;
+  }
+
+  const startedNow = await Ball.exists({ matchId, innings, over });
+  if (startedNow) {
+    await Prediction.deleteOne({ _id: prediction._id });
+    return res.status(403).json({ error: 'Predictions for this over are locked' });
+  }
+
+  res.status(201).json({
+    prediction: { id: prediction._id, innings, over, bucket, scored: false },
+  });
+});
+
+//It checks the input (400 if wrong).
+//It finds the latest ball. If that over has already started, it refuses with 403 (locked).
+//A second prediction for the same over is refused with 409, thanks to the unique index.
+//After saving, it checks once more that the over didn't start in the meantime, which closes a rare timing gap.
 
 module.exports = { router, findMatch };
 
