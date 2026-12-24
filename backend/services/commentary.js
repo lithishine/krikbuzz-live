@@ -1,8 +1,23 @@
 const Ball = require('../models/Ball');
 const { groqChat } = require('./groq');
+const { viewerCount } = require('./hub');
+const { MODELS } = require('../config');
 
-const MAX_PENDING = 3;
-let pending = 0;
+const AI_SPACING_MS = 8000;
+const BLOCK_MS = 10 * 60 * 1000;
+
+let aiBusy = false;
+let lastAiAt = 0;
+let blockedUntil = 0;
+
+function aiAllowed(matchId) {
+  if (!process.env.GROQ_API_KEY) return false;
+  if (aiBusy) return false;
+  const now = Date.now();
+  if (now < blockedUntil) return false;
+  if (now - lastAiAt < AI_SPACING_MS) return false;
+  return viewerCount(matchId) > 0;
+}
 
 function factsOf(ball) {
   return {
@@ -53,8 +68,9 @@ function isGrounded(line, ball) {
 
 async function aiLine(ball) {
   const message = await groqChat({
+    model: MODELS.commentary,
     maxTokens: 250,
-    timeoutMs: 4000,
+    timeoutMs: 5000,
     messages: [
       {
         role: 'system',
@@ -66,9 +82,7 @@ async function aiLine(ball) {
       { role: 'user', content: JSON.stringify(factsOf(ball)) },
     ],
   });
-
   if (message.finish_reason === 'length') return null;
-
   const line = cleanLine(message.content);
   if (!line || !isGrounded(line, ball)) return null;
   return line;
@@ -78,15 +92,17 @@ async function generateCommentary(ball) {
   let text = null;
   let source = 'template';
 
-  if (process.env.GROQ_API_KEY && pending < MAX_PENDING) {
-    pending += 1;
+  if (aiAllowed(ball.matchId)) {
+    aiBusy = true;
+    lastAiAt = Date.now();
     try {
       text = await aiLine(ball);
       if (text) source = 'ai';
     } catch (err) {
       console.error('Commentary AI failed:', err.message);
+      if (err.status === 429) blockedUntil = Date.now() + BLOCK_MS;
     } finally {
-      pending -= 1;
+      aiBusy = false;
     }
   }
   if (!text) text = templateLine(ball);

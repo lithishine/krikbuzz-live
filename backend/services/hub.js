@@ -96,6 +96,13 @@ function broadcastEvent(matchId, payload) {
   }
 }
 
+function viewerCount(matchId) {
+  const room = rooms.get(matchId);
+  return room ? room.size : 0;
+}
+
+module.exports = { attachHub, broadcastEvent, viewerCount };
+
 module.exports = { attachHub, broadcastEvent };
 
 //rooms holds the fans of each match, so a ball for one match only goes to that match.

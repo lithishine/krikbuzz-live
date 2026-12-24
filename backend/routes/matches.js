@@ -1,3 +1,4 @@
+const { askTheMatch } = require('../services/ask');
 const ChatMessage = require('../models/ChatMessage');
 const User = require('../models/User');
 const { allow } = require('../services/rateLimit');
@@ -188,6 +189,28 @@ router.get('/:id/chat', async (req, res) => {
       at: m.createdAt,
     })),
   });
+});
+
+router.post('/:id/ask', async (req, res) => {
+  if (!findMatch(req.params.id)) {
+    return res.status(404).json({ error: 'Match not found' });
+  }
+  const question =
+    typeof req.body.question === 'string' ? req.body.question.trim() : '';
+  if (!question || question.length > 300) {
+    return res.status(400).json({ error: 'question must be 1 to 300 characters' });
+  }
+  if (!allow('ask:' + req.ip)) {
+    res.set('Retry-After', '10');
+    return res.status(429).json({ error: 'Too many questions. Please slow down.' });
+  }
+  try {
+    const answer = await askTheMatch(req.params.id, question);
+    res.json({ answer });
+  } catch (err) {
+    console.error('Ask failed:', err.message);
+    res.status(503).json({ error: 'The AI service is unavailable right now. Please try again.' });
+  }
 });
 
 module.exports = { router, findMatch };

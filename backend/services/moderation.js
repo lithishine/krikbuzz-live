@@ -1,3 +1,4 @@
+const { MODELS } = require('../config');
 const BLOCKED_WORDS = [
   'fuck', 'shit', 'bitch', 'bastard', 'asshole', 'cunt', 'slut', 'whore',
   'retard', 'nigger', 'faggot', 'madarchod', 'bhenchod', 'behenchod',
@@ -33,7 +34,7 @@ async function aiCheck(text) {
   const key = process.env.GROQ_API_KEY;
   if (!key) return true;
 
-  const model = process.env.GROQ_MODEL || 'openai/gpt-oss-20b';
+  const model = MODELS.moderation;
   const payload = {
     model,
     temperature: 0,

@@ -12,6 +12,9 @@ const { generateCommentary } = require('./services/commentary');
 const { settlePredictions } = require('./services/predictionService');
 
 const app = express();
+
+app.set('trust proxy', 1);
+
 app.use(express.json());
 
 app.get('/api/health', (req, res) => {
