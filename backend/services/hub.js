@@ -103,7 +103,7 @@ function viewerCount(matchId) {
 
 module.exports = { attachHub, broadcastEvent, viewerCount };
 
-module.exports = { attachHub, broadcastEvent };
+
 
 //rooms holds the fans of each match, so a ball for one match only goes to that match.
 //lastSeq stops any ball being sent twice or out of order.

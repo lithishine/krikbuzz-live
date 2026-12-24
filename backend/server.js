@@ -11,6 +11,8 @@ const { generateCommentary } = require('./services/commentary');
 
 const { settlePredictions } = require('./services/predictionService');
 
+const { seedAdmin } = require('./services/seedAdmin');
+
 const app = express();
 
 app.set('trust proxy', 1);
@@ -32,6 +34,7 @@ const PORT = process.env.PORT || 3000;
 async function start() {
   await mongoose.connect(process.env.MONGODB_URI);
   console.log('MongoDB connected');
+  await seedAdmin();
 
   startSimulator({
     matchId: 'demo',

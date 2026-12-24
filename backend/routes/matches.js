@@ -1,3 +1,4 @@
+const { emitOne } = require('../services/simulator');
 const { askTheMatch } = require('../services/ask');
 const ChatMessage = require('../models/ChatMessage');
 const User = require('../models/User');
@@ -12,7 +13,7 @@ const Ball = require('../models/Ball');
 const { getScoreboard } = require('../services/scoreboard');
 
 const Prediction = require('../models/Prediction');
-const { requireAuth } = require('../middleware/auth');
+const { requireAuth, requireAdmin } = require('../middleware/auth');
 const { BUCKETS } = require('../services/buckets');
 const { OVERS } = require('../config');
 
@@ -211,6 +212,22 @@ router.post('/:id/ask', async (req, res) => {
     console.error('Ask failed:', err.message);
     res.status(503).json({ error: 'The AI service is unavailable right now. Please try again.' });
   }
+});
+
+router.post('/:id/simulate', requireAuth, requireAdmin, async (req, res) => {
+  if (req.params.id !== 'demo') {
+    return res.status(404).json({ error: 'Only the demo match can be simulated' });
+  }
+  const ball = await emitOne();
+  res.status(201).json({
+    ball: {
+      seq: ball.seq,
+      innings: ball.innings,
+      over: ball.over,
+      runs: ball.runs,
+      wicket: ball.wicket,
+    },
+  });
 });
 
 module.exports = { router, findMatch };

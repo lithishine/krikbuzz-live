@@ -122,19 +122,33 @@ function advance(s, ball) {
   }
 }
 
+let sim = null;
+let chain = Promise.resolve();
+
+function emitOne() {
+  const run = async () => {
+    if (!sim) throw new Error('Simulator is not running');
+    const data = generateBall(sim.state);
+    const ball = await recordBall(sim.matchId, data);
+    advance(sim.state, data);
+    if (sim.state.finished) {
+      sim.state = newInnings(sim.state.inningsNo + 1);
+    }
+    if (sim.onBall) sim.onBall(ball);
+    return ball;
+  };
+  const result = chain.then(run);
+  chain = result.catch(() => {});
+  return result;
+}
+
 async function startSimulator({ matchId = 'demo', onBall } = {}) {
   const last = await Ball.findOne({ matchId }).sort({ seq: -1 });
-  let state = newInnings(last ? last.innings + 1 : 1);
+  sim = { matchId, onBall, state: newInnings(last ? last.innings + 1 : 1) };
 
   async function tick() {
     try {
-      const data = generateBall(state);
-      const ball = await recordBall(matchId, data);
-      advance(state, data);
-      if (onBall) onBall(ball);
-      if (state.finished) {
-        state = newInnings(state.inningsNo + 1);
-      }
+      await emitOne();
     } catch (err) {
       console.error('Simulator error:', err.message);
     }
@@ -144,10 +158,4 @@ async function startSimulator({ matchId = 'demo', onBall } = {}) {
   tick();
 }
 
-module.exports = { startSimulator };
-
-//OUTCOMES lists what can happen on a ball, with weights. A dot ball is common (32), a six is rare (6). Wides and no-balls have legal: false.
-//generateBall picks one outcome and builds the ball record.
-//advance updates the match: wickets, who is on strike, the over count, and when the innings ends.
-//startSimulator repeats forever. It makes a ball, saves it with its seq, then waits 2.5 seconds. After an innings it starts the next one, and the innings number keeps counting up.
-//onBall is a hook. Later we'll plug the WebSocket in there so every new ball is pushed to fans.
+module.exports = { startSimulator, emitOne };
