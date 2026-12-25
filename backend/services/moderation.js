@@ -1,31 +1,54 @@
 const { MODELS } = require('../config');
+
+// Words that are blocked anywhere inside a word ("shitty" is caught by "shit").
 const BLOCKED_WORDS = [
-  'fuck', 'shit', 'bitch', 'bastard', 'asshole', 'cunt', 'slut', 'whore',
-  'retard', 'nigger', 'faggot', 'madarchod', 'bhenchod', 'behenchod',
-  'chutiya', 'bhosdike', 'gandu', 'randi',
+  'fuck', 'shit', 'bitch', 'bastard', 'asshole', 'dumbass', 'cunt', 'slut',
+  'whore', 'pussy', 'retard', 'nigger', 'nigga', 'faggot',
+  'madarchod', 'bhenchod', 'behenchod', 'chutiya', 'bhosdike', 'gandu',
+  'randi', 'harami', 'kamina', 'kutta',
 ];
-const BLOCKED_PHRASES = ['kill yourself', 'kys', 'i will kill you', 'go die'];
+
+// Phrases are matched as whole words, so "kys" does not match "sky's".
+const BLOCKED_PHRASES = [
+  'kill yourself', 'kys', 'kill you', 'i will kill', 'go die', 'go and die',
+  'drop dead', 'end yourself', 'you should die', 'hope you die',
+  'you are worthless', 'youre worthless', 'worthless garbage',
+  'everyone hates you', 'nobody likes you', 'nobody loves you',
+  'just disappear', 'piece of trash',
+];
+
+const LEET = { '@': 'a', '4': 'a', '0': 'o', '1': 'i', '!': 'i', '|': 'i', '3': 'e', '$': 's', '5': 's' };
+
+// "fuuuck" -> "fuck", "kill" -> "kil". Applied to the lists too, so they still match.
+function collapse(text) {
+  return text.replace(/(.)\1+/g, '$1');
+}
+
+const WORDS = BLOCKED_WORDS.map(collapse);
+const PHRASES = BLOCKED_PHRASES.map(collapse);
 
 function normalise(text) {
   return text
     .toLowerCase()
-    .replace(/[@4]/g, 'a')
-    .replace(/[0]/g, 'o')
-    .replace(/[1!|]/g, 'i')
-    .replace(/[3]/g, 'e')
-    .replace(/[$5]/g, 's')
+    // Turn look-alike symbols into letters only when a letter follows ("sh1t", "@ss").
+    // A trailing "!" or a number like "50" is dropped instead.
+    .replace(/[@401!|3$5]/g, (ch, i, str) => (/[a-z]/.test(str[i + 1] || '') ? LEET[ch] : ''))
     .replace(/[^a-z\s]/g, '')
-    .replace(/\s+/g, ' ');
+    .replace(/\s+/g, ' ')
+    .trim()
+    // "f u c k" -> "fuck": join runs of single letters separated by spaces.
+    .replace(/\b(?:[a-z] ){2,}[a-z]\b/g, (m) => m.replace(/ /g, ''));
 }
 
 function keywordCheck(text) {
-  const clean = normalise(text);
-  const squashed = clean.replace(/\s/g, '');
-  for (const word of BLOCKED_WORDS) {
-    if (clean.includes(word) || squashed.includes(word)) return false;
+  const clean = collapse(normalise(text));
+  const tokens = clean.split(' ');
+  for (const word of WORDS) {
+    if (tokens.some((t) => t.includes(word))) return false;
   }
-  for (const phrase of BLOCKED_PHRASES) {
-    if (clean.includes(phrase)) return false;
+  const padded = ` ${clean} `;
+  for (const phrase of PHRASES) {
+    if (padded.includes(` ${phrase} `)) return false;
   }
   return true;
 }
