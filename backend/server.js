@@ -1,5 +1,6 @@
 require('dotenv').config();
 const http = require('http');
+const path = require('path');
 const express = require('express');
 const mongoose = require('mongoose');
 
@@ -7,17 +8,14 @@ const authRoutes = require('./routes/auth');
 const { router: matchRoutes } = require('./routes/matches');
 const { startSimulator } = require('./services/simulator');
 const { attachHub, broadcastEvent } = require('./services/hub');
-const { generateCommentary } = require('./services/commentary');
-
 const { settlePredictions } = require('./services/predictionService');
-
+const { generateCommentary } = require('./services/commentary');
 const { seedAdmin } = require('./services/seedAdmin');
 
 const app = express();
-
 app.set('trust proxy', 1);
-
 app.use(express.json());
+app.use(express.static(path.join(__dirname, 'public')));
 
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok' });
@@ -40,11 +38,23 @@ async function start() {
     matchId: 'demo',
     onBall: (ball) => {
       hub.broadcastBall(ball);
-      settlePredictions(ball.matchId).catch((err) => console.error('Settle failed:', err.message));
+
+      settlePredictions(ball.matchId)
+        .then((settled) => {
+          if (settled > 0) broadcastEvent(ball.matchId, { type: 'leaderboard' });
+        })
+        .catch((err) => console.error('Settle failed:', err.message));
+
       generateCommentary(ball)
-        .then((c) => broadcastEvent(c.matchId, { type: 'commentary', seq: c.seq, text: c.text }))
+        .then((c) =>
+          broadcastEvent(c.matchId, { type: 'commentary', seq: c.seq, text: c.text })
+        )
         .catch((err) => console.error('Commentary failed:', err.message));
-      console.log('Ball #' + ball.seq + ': over ' + ball.over + ', runs ' + ball.runs + (ball.wicket ? ', WICKET' : ''));
+
+      console.log(
+        'Ball #' + ball.seq + ': over ' + ball.over + ', runs ' + ball.runs +
+          (ball.wicket ? ', WICKET' : '')
+      );
     },
   });
 

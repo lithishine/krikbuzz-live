@@ -1,21 +1,17 @@
-const { emitOne } = require('../services/simulator');
-const { askTheMatch } = require('../services/ask');
-const ChatMessage = require('../models/ChatMessage');
-const User = require('../models/User');
-const { allow } = require('../services/rateLimit');
-const { moderate } = require('../services/moderation');
-
-const { getLeaderboard } = require('../services/predictionService');
 const express = require('express');
 const Ball = require('../models/Ball');
-
-
-const { getScoreboard } = require('../services/scoreboard');
-
 const Prediction = require('../models/Prediction');
+const ChatMessage = require('../models/ChatMessage');
+const User = require('../models/User');
 const { requireAuth, requireAdmin } = require('../middleware/auth');
 const { BUCKETS } = require('../services/buckets');
 const { OVERS } = require('../config');
+const { getScoreboard } = require('../services/scoreboard');
+const { getLeaderboard } = require('../services/predictionService');
+const { allow } = require('../services/rateLimit');
+const { moderate } = require('../services/moderation');
+const { askTheMatch } = require('../services/ask');
+const { emitOne } = require('../services/simulator');
 
 const router = express.Router();
 
@@ -112,10 +108,29 @@ router.post('/:id/predictions', requireAuth, async (req, res) => {
   });
 });
 
-//It checks the input (400 if wrong).
-//It finds the latest ball. If that over has already started, it refuses with 403 (locked).
-//A second prediction for the same over is refused with 409, thanks to the unique index.
-//After saving, it checks once more that the over didn't start in the meantime, which closes a rare timing gap.
+router.get('/:id/predictions/me', requireAuth, async (req, res) => {
+  if (!findMatch(req.params.id)) {
+    return res.status(404).json({ error: 'Match not found' });
+  }
+  const rows = await Prediction.find({
+    matchId: req.params.id,
+    userId: req.user.id,
+  })
+    .sort({ innings: -1, over: -1 })
+    .limit(10)
+    .lean();
+
+  res.json({
+    predictions: rows.map((p) => ({
+      innings: p.innings,
+      over: p.over,
+      bucket: p.bucket,
+      scored: p.scored,
+      points: p.points,
+      actualBucket: p.actualBucket,
+    })),
+  });
+});
 
 router.get('/:id/leaderboard', async (req, res) => {
   if (!findMatch(req.params.id)) {
@@ -231,8 +246,3 @@ router.post('/:id/simulate', requireAuth, requireAdmin, async (req, res) => {
 });
 
 module.exports = { router, findMatch };
-
-//MATCHES is a fixed list for now, with just the demo match.
-//seq: { $gt: since } means "sequence number greater than since". Sorting by seq keeps the order correct.
-//If since is missing, it counts as 0, so you get all balls.
-//.select('-_id -__v') hides MongoDB's internal fields.
