@@ -138,7 +138,8 @@ export function useMatch(matchId) {
       try {
         const sb = await api.scoreboard(matchId);
         const [recent, history] = await Promise.all([
-          api.balls(matchId, Math.max(0, sb.lastSeq - 30)),
+          // Optional: if it fails (for example offline) the scorecard still shows.
+          api.balls(matchId, Math.max(0, sb.lastSeq - 30)).catch(() => ({ balls: [] })),
           api.chatHistory(matchId).catch(() => ({ messages: [] })),
         ]);
         if (closed) return;
