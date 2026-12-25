@@ -71,10 +71,8 @@ describe('matches and live feed', () => {
   });
 
   test('balls?since= returns only newer balls, in order, with no gaps', async () => {
-    const all = await call('GET', '/api/matches/demo/balls?since=0');
-    expect(all.status).toBe(200);
-    expect(all.body.balls.length).toBeGreaterThan(5);
-    const last = all.body.balls[all.body.balls.length - 1].seq;
+    const sb = await call('GET', '/api/matches/demo/scoreboard');
+    const last = sb.body.lastSeq;
 
     const r = await call('GET', `/api/matches/demo/balls?since=${last - 3}`);
     expect(r.status).toBe(200);
@@ -82,13 +80,18 @@ describe('matches and live feed', () => {
     expect(seqs[0]).toBe(last - 2);
     for (let i = 1; i < seqs.length; i++) expect(seqs[i]).toBe(seqs[i - 1] + 1);
   });
+
+  test('balls?since=0 is capped at 500', async () => {
+    const r = await call('GET', '/api/matches/demo/balls?since=0');
+    expect(r.status).toBe(200);
+    expect(r.body.balls.length).toBeLessThanOrEqual(500);
+  });
 });
 
 describe('websocket', () => {
   test('replays missed balls in order after connecting with since=', async () => {
-    const all = await call('GET', '/api/matches/demo/balls?since=0');
-    const last = all.body.balls[all.body.balls.length - 1].seq;
-    const since = last - 3;
+    const sb = await call('GET', '/api/matches/demo/scoreboard');
+    const since = sb.body.lastSeq - 3;
 
     const seqs = await new Promise((resolve, reject) => {
       const got = [];

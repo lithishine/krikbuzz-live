@@ -19,6 +19,8 @@ const MATCHES = [
   { id: 'demo', name: 'Blue Tigers vs Red Falcons', status: 'live' },
 ];
 
+const MAX_BALLS_PER_REQUEST = 500;
+
 function findMatch(id) {
   return MATCHES.find((m) => m.id === id);
 }
@@ -32,16 +34,25 @@ router.get('/:id/balls', async (req, res) => {
     return res.status(404).json({ error: 'Match not found' });
   }
   const since = Number(req.query.since) || 0;
+  const requested = Number(req.query.limit);
+  const limit =
+    Number.isInteger(requested) && requested > 0
+      ? Math.min(requested, MAX_BALLS_PER_REQUEST)
+      : MAX_BALLS_PER_REQUEST;
 
-  const balls = await Ball.find({
+  // Ask for one extra row so we know whether more balls are waiting.
+  const rows = await Ball.find({
     matchId: req.params.id,
     seq: { $gt: since },
   })
     .sort({ seq: 1 })
+    .limit(limit + 1)
     .select('-_id -__v')
     .lean();
 
-  res.json({ balls });
+  const hasMore = rows.length > limit;
+  const balls = hasMore ? rows.slice(0, limit) : rows;
+  res.json({ balls, hasMore });
 });
 
 router.get('/:id/scoreboard', async (req, res) => {
