@@ -4,18 +4,19 @@ A live cricket match centre: ball-by-ball scores pushed to every fan in real tim
 
 - **Live app:** https://krikbuzz-live-57g2.onrender.com
 - **Health check:** https://krikbuzz-live-57g2.onrender.com/api/health
+- **Design doc:** [ARCHITECTURE.md](ARCHITECTURE.md) (diagrams, data model, trade-offs)
 - **Demo match id:** `demo` (Blue Tigers vs Red Falcons). A simulator bowls one ball every 2.5 seconds, forever.
 
 > The first request after a quiet period can take up to a minute while the free Render instance wakes up. An uptime monitor pings `/api/health` every 5 minutes to keep it awake, so the demo match keeps running.
 
-## Judge access
+## Test logins
 
-| Role | How to get it |
-| --- | --- |
-| Fan | Sign up in the app, or `POST /api/auth/signup`. |
-| Admin | Credentials are in the submission form. The admin is created at server start from the `ADMIN_EMAIL` and `ADMIN_PASSWORD` environment variables. |
+| Role | Email | Password |
+| --- | --- | --- |
+| Admin | `admin@krikbuzz.test` | `ADMIN_PASSWORD_HERE` |
+| Fan | `fan@krikbuzz.test` | `FAN_PASSWORD_HERE` |
 
-The admin role is decided on the server only. A signup request can never ask for it.
+You can also sign up as a new fan in the app or with `POST /api/auth/signup`. These two accounts exist only for judging and their passwords are used nowhere else. The admin role is decided on the server only (from `ADMIN_EMAIL` and `ADMIN_PASSWORD` at startup), so a signup request can never ask for it. Admin can call `POST /api/matches/demo/simulate` to bowl one extra ball.
 
 ## Architecture
 
@@ -49,7 +50,7 @@ cd backend
 npm install
 ```
 
-Create `backend/.env` (never commit it):
+Copy [`.env.example`](.env.example) to `backend/.env` and fill it in (never commit the real file):
 
 ```
 MONGODB_URI=mongodb+srv://<user>:<password>@<cluster>/krikbuzz_dev?retryWrites=true&w=majority
@@ -168,6 +169,36 @@ node scripts/loadtest.js https://krikbuzz-live-57g2.onrender.com 50 8    # 50 We
 
 Windows PowerShell: set the URL with `$env:BASE_URL="https://..."` before `npm run test:contract`.
 
+## Feature status
+
+| Item | Status |
+| --- | --- |
+| M1 Auth and roles | Done |
+| M2 Live feed and scoreboard | Done |
+| M3 Realtime fan-out and reconnect replay | Done (50-fan load test, see Tests) |
+| M4 Predictions and leaderboard | Done |
+| M5 Fan chat, rate limit, AI moderation | Done |
+| M6a Commentary on every ball | **Partly.** Every ball gets a line, but only some are written by the AI because of the free quota. The rest are template lines. Marked per ball in `commentarySource`. |
+| M6b Ask the match | Done |
+| M7 Product quality | Done (mobile layout, loading, empty and error states, keyboard and screen-reader basics) |
+| G1 Redis across 2 instances | Not done |
+| G2 AI innings summary | Not done |
+| Bonus: PWA with offline scorecard | Done (open the site twice online first) |
+| Bonus: voice "Ask the match" | Done (browser speech recognition, hidden if unsupported) |
+| Bonus: push notifications for wickets | Not done |
+
+## AI usage log
+
+**AI inside the product** (Groq, open-weight models):
+
+| Feature | Model | How it is kept honest |
+| --- | --- | --- |
+| Ball commentary | `openai/gpt-oss-20b` | Written only from that ball's data. Discarded if cut off or if it contains a number not in the data. Template line used instead. |
+| Ask the match | `openai/gpt-oss-120b` | Tool calling over database queries. No tool call gives a fixed refusal. Every number must appear in the tool output or the question. |
+| Chat moderation | `openai/gpt-oss-safeguard-20b` | Runs after the word list. Fails open if unavailable. |
+
+**AI used to build it:** I used Claude (Anthropic) as a coding assistant. It helped me plan the stack, draft the code, tests and documents, and debug errors. I ran every step myself on my own machine, pasted in the error messages, tested the results (unit tests, contract tests, the 50-client load test, and manual checks on the live site), deployed it, and made the decisions about the stack and the trade-offs listed in `ARCHITECTURE.md`.
+
 ## Project layout
 
 ```
@@ -192,5 +223,5 @@ frontend/              React + Vite source
 - Each server restart starts a new innings, so innings numbers keep growing.
 - Chat rate limiting is in memory and works for one instance only.
 - Moderation fails open when the AI is unavailable (word list still applies).
-- Ball history grows forever. A production version would archive old innings.
+- Only the latest 50,000 balls (about a day and a half of play) are kept, because the free database is 512 MB and the simulator never stops. Older balls are deleted by a cleanup job, so "Ask the match" and the scoreboard cover the retained balls only. A production version would archive old innings instead.
 - Only the `demo` match exists. Adding more means more simulators and a matches collection instead of a constant.

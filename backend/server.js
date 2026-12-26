@@ -11,6 +11,7 @@ const { attachHub, broadcastEvent } = require('./services/hub');
 const { settlePredictions } = require('./services/predictionService');
 const { generateCommentary } = require('./services/commentary');
 const { seedAdmin } = require('./services/seedAdmin');
+const { startRetention } = require('./services/retention');
 
 const app = express();
 app.set('trust proxy', 1);
@@ -57,6 +58,9 @@ async function start() {
       );
     },
   });
+
+  // Deletes old balls and chat so the free database never fills up.
+  startRetention('demo');
 
   server.listen(PORT, () => {
     console.log('Server running on port ' + PORT);
