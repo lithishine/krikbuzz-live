@@ -13,8 +13,8 @@ A live cricket match centre: ball-by-ball scores pushed to every fan in real tim
 
 | Role | Email | Password |
 | --- | --- | --- |
-| Admin | `admin@krikbuzz.test` | `ADMIN_PASSWORD_HERE` |
-| Fan | `fan@krikbuzz.test` | `FAN_PASSWORD_HERE` |
+| Admin | `admin@krikbuzz.test` | `ASDFJKL1234789` |
+| Fan | `fan@krikbuzz.test` | `1234ASDF` |
 
 You can also sign up as a new fan in the app or with `POST /api/auth/signup`. These two accounts exist only for judging and their passwords are used nowhere else. The admin role is decided on the server only (from `ADMIN_EMAIL` and `ADMIN_PASSWORD` at startup), so a signup request can never ask for it. Admin can call `POST /api/matches/demo/simulate` to bowl one extra ball.
 
