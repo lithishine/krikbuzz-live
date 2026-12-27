@@ -61,7 +61,8 @@ async function main() {
     Array.from({ length: CLIENTS }, () => connect(startSeq))
   );
   const clients = results.filter((r) => r.status === 'fulfilled').map((r) => r.value);
-  console.log(`Connected ${clients.length}/${CLIENTS} in ${Date.now() - t0} ms`);
+  const allConnectedAt = Date.now();
+  console.log(`Connected ${clients.length}/${CLIENTS} in ${allConnectedAt - t0} ms`);
 
   console.log(`Watching for ${BALLS} new balls...`);
   const allGot = await waitFor(
@@ -70,7 +71,10 @@ async function main() {
   );
 
   // For each ball: how long between the first and the last fan receiving it?
+  // A ball bowled while fans were still connecting reaches the late fans through
+  // their replay, so it says nothing about live fan-out and is not timed.
   let worstSpread = 0;
+  let timedBalls = 0;
   let missingBalls = 0;
   let outOfOrder = 0;
   for (let seq = startSeq + 1; seq <= startSeq + BALLS; seq++) {
@@ -79,17 +83,20 @@ async function main() {
       if (c.arrivals.has(seq)) times.push(c.arrivals.get(seq));
       else missingBalls++;
     }
-    if (times.length) worstSpread = Math.max(worstSpread, Math.max(...times) - Math.min(...times));
+    if (times.length && Math.min(...times) >= allConnectedAt) {
+      timedBalls++;
+      worstSpread = Math.max(worstSpread, Math.max(...times) - Math.min(...times));
+    }
   }
   for (const c of clients) if (!isContiguous(c.seqs)) outOfOrder++;
 
   const pass1 =
-    clients.length === CLIENTS && allGot && missingBalls === 0 && outOfOrder === 0 && worstSpread <= MAX_SPREAD_MS;
+    clients.length === CLIENTS && allGot && missingBalls === 0 && outOfOrder === 0 && timedBalls > 0 && worstSpread <= MAX_SPREAD_MS;
   console.log('');
   console.log(`Fan-out test:`);
   console.log(`  every fan got every ball : ${missingBalls === 0 && allGot ? 'yes' : 'NO (' + missingBalls + ' missing)'}`);
   console.log(`  balls in order, no gaps  : ${outOfOrder === 0 ? 'yes' : 'NO (' + outOfOrder + ' fans)'}`);
-  console.log(`  slowest fan vs fastest   : ${worstSpread} ms (limit ${MAX_SPREAD_MS} ms)`);
+  console.log(`  slowest fan vs fastest   : ${worstSpread} ms (limit ${MAX_SPREAD_MS} ms, ${timedBalls} balls timed)`);
   console.log(`  result                   : ${pass1 ? 'PASS' : 'FAIL'}`);
 
   // Reconnect test: some fans drop, miss a few balls, then reconnect with since=.
