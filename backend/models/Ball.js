@@ -22,6 +22,8 @@ const ballSchema = new mongoose.Schema(
 );
 
 ballSchema.index({ matchId: 1, seq: 1 }, { unique: true });
+// Scoreboard, stats and the prediction lock look balls up by match, innings and over.
+ballSchema.index({ matchId: 1, innings: 1, over: 1 });
 
 module.exports = mongoose.model('Ball', ballSchema);
 
